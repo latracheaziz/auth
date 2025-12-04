@@ -5,11 +5,21 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 const authRoutes = require('./routes/authRoutes');
-
+const productRoutes = require("./routes/productRoutes");
+const reviewRoutes = require("./routes/reviewRoutes");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
+
+
+// Review routes
+app.use("/api/reviews", reviewRoutes);
+
+
+// Products routes
+
+app.use("/api/products", productRoutes);
 
 // Routes
 app.use('/api/auth', authRoutes);

@@ -2,18 +2,23 @@ const User = require('../modeles/user');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
-// Register
+// ---------------------------
+// REGISTER
+// ---------------------------
 exports.register = async (req, res) => {
   try {
     const { username, email, password } = req.body;
 
-    // check user
-    const exists = await User.findOne({ email });
-    if (exists) return res.status(400).json({ message: "Email déjà utilisé" });
+    // Vérifier si email existe déjà
+    const emailExist = await User.findOne({ email });
+    if (emailExist) {
+      return res.status(400).json({ message: "Email déjà utilisé" });
+    }
 
-    // hash password
+    // Hasher le mot de passe
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    // Créer utilisateur
     const newUser = new User({
       username,
       email,
@@ -22,33 +27,70 @@ exports.register = async (req, res) => {
 
     await newUser.save();
 
-    res.json({ message: "Utilisateur créé", user: newUser });
+    res.json({ message: "Utilisateur créé avec succès", user: newUser });
 
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 };
 
-// Login
+
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
+    // Vérifier si utilisateur existe
     const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: "Utilisateur introuvable" });
+    if (!user) return res.status(400).json({ message: "Email introuvable" });
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ message: "Mot de passe incorrect" });
+    // Vérifier mot de passe
+    const validPass = await bcrypt.compare(password, user.password);
+    if (!validPass) return res.status(400).json({ message: "Mot de passe incorrect" });
 
-    // Generate token
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: '30d'
-    });
+    // Générer TOKEN
+    const token = jwt.sign(
+      { id: user._id },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
 
     res.json({
       message: "Connexion réussie",
       token,
       user
+    });
+
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+
+exports.updateUser = async (req, res) => {
+  try {
+    const userId = req.user.id; 
+    const { username, email, password } = req.body;
+
+    const updateData = {};
+
+    if (username) updateData.username = username;
+    if (email) updateData.email = email;
+
+    // Si l'utilisateur veut changer mot de passe
+    if (password) {
+      const hashed = await bcrypt.hash(password, 10);
+      updateData.password = hashed;
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
+      { $set: updateData },
+      { new: true }
+    );
+
+    res.json({
+      message: "Profil mis à jour",
+      user: updatedUser
     });
 
   } catch (err) {
